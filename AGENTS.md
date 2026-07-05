@@ -68,6 +68,9 @@ pytest                          # testpaths=tests
 | `risk.min_avg_trading_value` | float\|null | 500_000_000 | 60일 평균 거래대금 필터(원) |
 | `risk.fundamental_lag_days` | int | 60 | 재무 데이터 지연 일수 |
 | `risk.market_timing` | dict | enabled=false, ma_window=200 | |
+| `risk.max_drawdown` | float | 0.35 | 최대 손실 35% 초과 시 현금 전환 |
+| `risk.drawdown_recovery_days` | int | 180 | 손실 복원 180일 초과 시 종료 |
+| `risk.hysteresis_buffer` | int | 20 | 리밸런스 재진입 완충 일수 |
 | `benchmark` | str | KOSPI200 | 벤치마크 지수명 |
 | `candidate_pool_size` | int | 900 | 패널 pre-load 티커 수 |
 

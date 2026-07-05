@@ -12,7 +12,7 @@ def price_momentum(close: pd.Series, lookback: int = 252, skip: int = 21) -> flo
     """
     if len(close.dropna()) < lookback + skip:
         return float("nan")
-    return close.shift(skip).pct_change(lookback).iloc[-1]
+    return close.shift(skip).pct_change(lookback, fill_method=None).iloc[-1]
 
 
 def short_term_reversal(close: pd.Series, lookback: int = 21) -> float:
@@ -23,7 +23,7 @@ def short_term_reversal(close: pd.Series, lookback: int = 21) -> float:
     """
     if len(close.dropna()) < lookback:
         return float("nan")
-    return -close.pct_change(lookback).iloc[-1]
+    return -close.pct_change(lookback, fill_method=None).iloc[-1]
 
 
 def low_volatility(close: pd.Series, lookback: int = 126) -> float:
@@ -31,7 +31,7 @@ def low_volatility(close: pd.Series, lookback: int = 126) -> float:
 
     변동성이 낮을수록 높은 점수(음수 부호).
     """
-    ret = close.pct_change().dropna()
+    ret = close.pct_change(fill_method=None).dropna()
     if len(ret) < lookback:
         return float("nan")
     return -ret.tail(lookback).std()

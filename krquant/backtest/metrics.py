@@ -69,7 +69,7 @@ def benchmark_stats(equity: pd.Series, benchmark: pd.Series, rf: float = 0.0) ->
     equity / benchmark: 일별 가치 시계열 (index=date)
     rf: 무위험 수익률 (연율, 기본 0%)
 
-    반환: alpha, beta, information_ratio, tracking_error, excess_return
+    반환: alpha(Jensen's alpha), beta, information_ratio, tracking_error, excess_return
     """
     common = equity.dropna().index.intersection(benchmark.dropna().index)
     if len(common) < 2:
@@ -85,15 +85,20 @@ def benchmark_stats(equity: pd.Series, benchmark: pd.Series, rf: float = 0.0) ->
     if len(eq_ret) < 2:
         return {}
 
-    beta = eq_ret.cov(bm_ret) / bm_ret.var() if bm_ret.var() > 0 else 0.0
-    excess = eq_ret.mean() * 252 - (bm_ret.mean() * 252 + rf)
+    rf_daily = rf / 252
+    eq_excess = eq_ret - rf_daily
+    bm_excess = bm_ret - rf_daily
+
+    beta = eq_excess.cov(bm_excess) / bm_excess.var() if bm_excess.var() > 0 else 0.0
+    alpha = (eq_excess.mean() - beta * bm_excess.mean()) * 252
+    excess_return = eq_ret.mean() * 252 - bm_ret.mean() * 252
     tracking_error = (eq_ret - bm_ret).std() * np.sqrt(252)
-    info_ratio = excess / tracking_error if tracking_error > 0 else 0.0
+    info_ratio = excess_return / tracking_error if tracking_error > 0 else 0.0
 
     return {
         "beta": float(beta),
-        "alpha": float(excess),
-        "excess_return": float(excess),
+        "alpha": float(alpha),
+        "excess_return": float(excess_return),
         "tracking_error": float(tracking_error),
         "information_ratio": float(info_ratio),
     }

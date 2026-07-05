@@ -11,6 +11,8 @@ def zscore(s: pd.Series) -> pd.Series:
     표준편차가 0이거나 NaN이면 모든 값을 0으로 반환한다.
     """
     s = s.replace([np.inf, -np.inf], np.nan)
+    if s.dropna().empty:
+        return pd.Series(0.0, index=s.index)
     std = s.std(skipna=True)
     if std == 0 or np.isnan(std):
         return pd.Series(0.0, index=s.index)

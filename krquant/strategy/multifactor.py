@@ -50,9 +50,9 @@ class MultifactorStrategy:
             if valid:
                 cp = close_panel.loc[start:end, valid]
                 if not cp.empty and len(cp) >= 253:
-                    momentum = cp.shift(21).pct_change(252).iloc[-1]
-                    str_vals = -cp.pct_change(21).iloc[-1]
-                    lv = -cp.pct_change().tail(126).std()
+                    momentum = cp.shift(21).pct_change(252, fill_method=None).iloc[-1]
+                    str_vals = -cp.pct_change(21, fill_method=None).iloc[-1]
+                    lv = -cp.pct_change(fill_method=None).tail(126).std()
                     lc = cp.iloc[-1]
                     price_factors = pd.DataFrame({
                         "momentum": momentum, "short_term_reversal": str_vals,

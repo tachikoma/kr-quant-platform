@@ -54,15 +54,15 @@ output_dir: outputs
 market: ALL               # KOSPI, KOSDAQ, ALL
 universe_size: 600
 top_n: 30
-rebalance: monthly
+rebalance: quarterly
 fee_bps: 15.0
 slippage_bps: 10.0
 factor_weights:
-  momentum: 0.30
+  momentum: 0.25
+  short_term_reversal: 0.15
   value: 0.25
   quality: 0.20
-  low_volatility: 0.15
-  liquidity: 0.10
+  low_volatility: 0.20
 risk:
   max_position_weight: 0.10
   market_timing:
@@ -230,8 +230,8 @@ krq show-summary outputs/bt_20200101_20241231/summary.csv
 │       │   rank()                             │
 │       ▼                                      │
 │  factors/multifactor.py                      │
-│    price_momentum, value_score,              │
-│    quality_proxy, low_volatility, liquidity  │
+│    price_momentum, short_term_reversal,      │
+│    value_score, quality_proxy, low_volatility│
 │  factors/core.py                             │
 │    zscore, winsorize                         │
 └──────────────────┬──────────────────────────┘
@@ -335,25 +335,25 @@ pykrx API 어댑터. 모든 public 메서드가 `try/except`로 감싸져 있어
 1. ohlcv_panel 우선 사용, 없으면 cache.get_prices() fallback
 2. fund_panel 우선 사용, 없으면 cache.get_fundamentals() fallback
 3. 5개 팩터 계산:
-   - price_momentum(prices["close"])       — 126일 수익률 (최근 20일 스킵)
-   - value_score(fundamentals)             — 1/PER와 1/PBR 평균
+   - price_momentum(prices["close"])       — 252일 수익률 (최근 21일 스킵)
+   - short_term_reversal(prices["close"])  — 21일 수익률의 음수
+   - value_score(fundamentals)             — (1/PER + 1/PBR + div/100) / N
    - quality_proxy(fundamentals)           — EPS/BPS (ROE proxy)
    - low_volatility(prices["close"])       — 126일 변동성의 음수
-   - liquidity(prices)                     — 60일 평균 거래대금(log1p)
 4. score_cross_section(): winsorize(5~95%) → z-score → 가중합 → score 내림차순
 ```
 
-**`target_weights()`:** 상위 `top_n` 선택, equal-weight (1/N) 할당.
+**`target_weights()`:** 상위 `top_n` 선택, 역변동성 가중(inverse-vol) + `max_position_weight` cap 적용.
 
 ### 3. 팩터 함수 (`krquant/factors/multifactor.py`)
 
 | 팩터 | 함수 | 설명 |
 |------|------|------|
-| 모멘텀 | `price_momentum(close, 126, 20)` | 126일 수익률, 최근 20일 스킵 |
-| 저변동 | `low_volatility(close, 126)` | 126일 일별수익률 표준편차의 음수 |
-| 유동성 | `liquidity(price_df, 60)` | 60일 평균 거래대금 (log1p) |
-| 가치 | `value_score(fund_df)` | 1/PER와 1/PBR의 평균 (둘 다 양수일 때) |
+| 모멘텀 | `price_momentum(close, 252, 21)` | 252일 수익률, 최근 21일 스킵 |
+| 단기 리버설 | `short_term_reversal(close, 21)` | 21일 수익률의 음수 |
+| 가치 | `value_score(fund_df)` | (1/PER + 1/PBR + div/100) / N |
 | 퀄리티 | `quality_proxy(fund_df)` | EPS/BPS (ROE proxy, BPS≤0이면 NaN) |
+| 저변동 | `low_volatility(close, 126)` | 126일 일별수익률 표준편차의 음수 |
 
 `zscore()`, `winsorize()`는 `krquant/factors/core.py`에 있음.
 
