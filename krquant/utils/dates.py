@@ -30,7 +30,7 @@ def rebalance_trading_days(index: pd.DatetimeIndex, freq: str = "quarterly") -> 
         return index
     s = pd.Series(index=index, data=index)
     g = s.groupby([index.year, index.month])
-    last_of_month = g.max().values
+    last_of_month = pd.DatetimeIndex(g.max())
 
     if freq == "monthly":
         return pd.DatetimeIndex(last_of_month)
@@ -45,4 +45,4 @@ def rebalance_trading_days(index: pd.DatetimeIndex, freq: str = "quarterly") -> 
     else:
         msg = f"freq must be monthly/bimonthly/quarterly/semiannual, got {freq!r}"
         raise ValueError(msg)
-    return pd.DatetimeIndex(pd.Series(last_of_month)[mask].values)
+    return pd.DatetimeIndex(pd.Series(last_of_month)[mask])

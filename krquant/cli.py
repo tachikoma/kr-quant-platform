@@ -245,6 +245,7 @@ def backtest(
         universe_size=universe_size,
         candidate_pool_size=candidate_pool_size,
         benchmark=cfg.benchmark,
+        max_position_weight=cfg.risk.max_position_weight,
         max_drawdown=cfg.risk.max_drawdown,
         drawdown_recovery_days=cfg.risk.drawdown_recovery_days,
         hysteresis_buffer=cfg.risk.hysteresis_buffer,

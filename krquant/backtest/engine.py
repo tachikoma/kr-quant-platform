@@ -88,6 +88,7 @@ class BacktestEngine:
     universe_size: int = 600
     candidate_pool_size: int = 900
     benchmark: str | None = None
+    max_position_weight: float = 0.05
     max_drawdown: float = 0.20
     drawdown_recovery_days: int = 180
     hysteresis_buffer: int = 20
@@ -117,11 +118,15 @@ class BacktestEngine:
 
         peak_equity = self.initial_cash  # peak portfolio value (drawdown tracking)
 
-        # Pre-compute market timing signal
+        # Pre-compute market timing signal from the benchmark index, not raw stock prices.
         if self.use_market_timing:
-            market_index = price_panel.mean(axis=1).sort_index()
-            market_sma = market_index.rolling(self.market_ma_window).mean()
-            below_sma = market_index < market_sma
+            if benchmark_equity is None or benchmark_equity.empty:
+                logger.warning("market timing disabled because benchmark data is unavailable")
+                below_sma = None
+            else:
+                market_index = benchmark_equity.sort_index()
+                market_sma = market_index.rolling(self.market_ma_window).mean()
+                below_sma = market_index < market_sma
         else:
             below_sma = None
 
@@ -130,7 +135,8 @@ class BacktestEngine:
 
         total_days = len(calendar_list)
         log_interval = max(1, total_days // 10)
-        for i, day in enumerate(calendar_list):
+        for i, raw_day in enumerate(calendar_list):
+            day = pd.Timestamp(raw_day)
             if i > 0 and i % log_interval == 0:
                 logger.info("backtest progress: %d / %d days (%.0f%%)", i, total_days, 100 * i / total_days)
 
@@ -151,8 +157,15 @@ class BacktestEngine:
             # ---- Phase 0: Drawdown control (daily) ----
             if self.max_drawdown > 0 and current_dd < -self.max_drawdown:
                 if positions:
-                    cash = port_value
-                    positions = {}
+                    cash = self._execute_trades(
+                        cash,
+                        positions,
+                        pd.Series(dtype=float),
+                        prices,
+                        port_value,
+                        trades,
+                        day,
+                    )
                 if self._dd_liquidation_day is None:
                     self._dd_liquidation_day = day
                 if (day - self._dd_liquidation_day).days < self.drawdown_recovery_days:
@@ -169,10 +182,17 @@ class BacktestEngine:
             if self.use_market_timing and below_sma is not None and not drawdown_mode:
                 if day in below_sma.index and below_sma.loc[day]:
                     if positions:
-                        cash = port_value
-                        positions = {}
-                        pending_executions.clear()
-                        continue
+                        cash = self._execute_trades(
+                            cash,
+                            positions,
+                            pd.Series(dtype=float),
+                            prices,
+                            port_value,
+                            trades,
+                            day,
+                        )
+                    pending_executions.clear()
+                    continue
 
             # ---- Phase 2: Execute pending delayed trades ----
             if day in pending_executions:
@@ -189,9 +209,23 @@ class BacktestEngine:
             if len(day_tickers) < 2:
                 continue
             # ---- Phase 4: Compute new signal on rebalance day ----
-            lookback_start = day - pd.Timedelta(days=420)
-            fund_asof = day - pd.Timedelta(days=self.fundamental_lag_days) if self.fundamental_lag_days > 0 else None
-            targets = self.strategy.target_weights(day_tickers, day, lookback_start, close_panel=price_panel, ohlcv_panel=ohlcv_panel, fund_panel=fund_panel, fund_asof=fund_asof, max_position_weight=0.05 if self.execution_delay > 0 else 0.10, current_holdings=list(positions.keys()) if self.hysteresis_buffer > 0 else None)
+            lookback_start = day - pd.DateOffset(days=420)
+            fund_asof = (
+                day - pd.DateOffset(days=self.fundamental_lag_days)
+                if self.fundamental_lag_days > 0
+                else None
+            )
+            targets = self.strategy.target_weights(
+                day_tickers,
+                day,
+                lookback_start,
+                close_panel=price_panel,
+                ohlcv_panel=ohlcv_panel,
+                fund_panel=fund_panel,
+                fund_asof=fund_asof,
+                max_position_weight=self.max_position_weight,
+                current_holdings=list(positions.keys()) if self.hysteresis_buffer > 0 else None,
+            )
             if targets.empty:
                 continue
 
@@ -250,7 +284,7 @@ class BacktestEngine:
         start_s = start_ts.strftime("%Y%m%d")
         end_s = end_ts.strftime("%Y%m%d")
         try:
-            df = self.cache.get_index(code, start_s, end_s)
+            df = self.cache.get_index(code, start_s, end_s, fetch_missing=False)
             if df.empty or "close" not in df.columns:
                 logger.warning("benchmark %s returned empty data", self.benchmark)
                 return None
@@ -307,7 +341,7 @@ class BacktestEngine:
             start_s = start.strftime("%Y%m%d")
             end_s = end.strftime("%Y%m%d")
             try:
-                df = self.cache.get_index(code, start_s, end_s)
+                df = self.cache.get_index(code, start_s, end_s, fetch_missing=False)
                 if not df.empty:
                     return pd.DatetimeIndex(df.index)
             except Exception:

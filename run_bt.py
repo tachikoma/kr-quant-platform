@@ -39,7 +39,8 @@ engine = BacktestEngine(cache=cache, strategy=strategy, fee_bps=cfg.fee_bps,
     fundamental_lag_days=cfg.risk.fundamental_lag_days,
     execution_delay=cfg.risk.execution_delay, freq=cfg.rebalance,
     market=market, universe_size=uni_size, candidate_pool_size=len(expanded),
-    benchmark=cfg.benchmark, max_drawdown=cfg.risk.max_drawdown,
+    benchmark=cfg.benchmark, max_position_weight=cfg.risk.max_position_weight,
+    max_drawdown=cfg.risk.max_drawdown,
     drawdown_recovery_days=cfg.risk.drawdown_recovery_days,
     hysteresis_buffer=cfg.risk.hysteresis_buffer)
 

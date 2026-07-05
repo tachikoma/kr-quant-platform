@@ -120,7 +120,14 @@ class ParquetCache:
             out = out.loc[pd.Timestamp(start):pd.Timestamp(end)]
         return out
 
-    def get_index(self, index_code: str, start: str, end: str, refresh: bool = False) -> pd.DataFrame:
+    def get_index(
+        self,
+        index_code: str,
+        start: str,
+        end: str,
+        refresh: bool = False,
+        fetch_missing: bool = True,
+    ) -> pd.DataFrame:
         """특정 지수의 OHLCV 데이터를 반환한다. (증분 캐시)
 
         index_code: pykrx 지수 코드 (예: "1028" = KOSPI 200)
@@ -128,13 +135,15 @@ class ParquetCache:
         path = self.root / "index" / f"{index_code}.parquet"
         cached = pd.DataFrame() if refresh else self._read(path)
         frames = [cached] if not cached.empty else []
-        for s, e in self._missing_ranges(cached, start, end):
-            new_df = self.source.index_ohlcv(index_code, s, e)
-            if not new_df.empty:
-                frames.append(new_df)
+        if fetch_missing:
+            for s, e in self._missing_ranges(cached, start, end):
+                new_df = self.source.index_ohlcv(index_code, s, e)
+                if not new_df.empty:
+                    frames.append(new_df)
         out = pd.concat(frames).sort_index() if frames else pd.DataFrame()
         if not out.empty:
-            self._write(path, out)
+            if refresh or fetch_missing:
+                self._write(path, out)
             out = out.loc[pd.Timestamp(start):pd.Timestamp(end)]
         return out
 

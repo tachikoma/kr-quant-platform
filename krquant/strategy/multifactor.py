@@ -157,12 +157,17 @@ class MultifactorStrategy:
 
         if max_position_weight > 0:
             capped = weights.clip(upper=max_position_weight)
-            excess = capped.sum() - 1.0
-            if excess > 1e-10:
-                under = capped < max_position_weight
-                if under.any():
-                    shortfall = max_position_weight - capped[under]
-                    capped[under] += shortfall * (excess / shortfall.sum())
-                weights = capped.clip(upper=max_position_weight)
+            if max_position_weight * len(capped) >= 1.0:
+                for _ in range(len(capped)):
+                    deficit = 1.0 - capped.sum()
+                    if deficit <= 1e-10:
+                        break
+                    under = capped < max_position_weight - 1e-10
+                    if not under.any():
+                        break
+                    room = max_position_weight - capped[under]
+                    add = room * (deficit / room.sum())
+                    capped.loc[under] = (capped[under] + add).clip(upper=max_position_weight)
+            weights = capped
 
         return pd.Series(weights.values, index=selected.index, name="target_weight")
