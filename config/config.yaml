@@ -1,0 +1,26 @@
+cache_dir: cache
+output_dir: outputs
+market: ALL
+universe_size: 600
+top_n: 30
+rebalance: quarterly
+fee_bps: 15
+slippage_bps: 10
+factor_weights:
+  momentum: 0.10
+  short_term_reversal: 0.30
+  value: 0.20
+  quality: 0.15
+  low_volatility: 0.25
+risk:
+  max_position_weight: 0.05
+  execution_delay: 1
+  min_avg_trading_value: 500_000_000
+  market_timing:
+    enabled: false
+    ma_window: 200
+  fundamental_lag_days: 60
+  max_drawdown: 0.35
+  drawdown_recovery_days: 60
+  hysteresis_buffer: 20
+benchmark: KOSPI200
